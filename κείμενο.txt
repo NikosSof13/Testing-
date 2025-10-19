@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wizard101 News</title>
+  <style>
+    body { background:#0d0d0d; color:#f1f1f1; font-family:'Poppins', sans-serif; margin:0; padding:0; }
+    header { background:#1a1a1a; padding:20px; text-align:center; border-bottom:2px solid #ffcc00; }
+    header h1 { color:#ffcc00; margin:0; font-size:2.5em; }
+    header p { color:#ccc; font-style:italic; }
+    main { padding:20px; max-width:800px; margin:0 auto; }
+    article { background:#1a1a1a; padding:20px; border-radius:12px; margin-bottom:20px; box-shadow:0 0 10px rgba(255,204,0,0.3);}
+    article h2 { color:#ffcc00; }
+    article p { color:#e0e0e0; line-height:1.6; }
+    .comments-section { background:#1a1a1a; border:2px solid #45a29e; border-radius:10px; padding:15px; margin-top:15px; }
+    .comments-section h3 { color:#66fcf1; margin-top:0; }
+    .comments-section p { background:#0f1a20; padding:8px; border-radius:5px; margin:5px 0; }
+    #comment-input { width:70%; padding:8px; border-radius:5px; border:1px solid #45a29e; margin-right:5px; }
+    button { padding:8px 12px; border:none; border-radius:5px; background:#66fcf1; color:#0b0c10; font-weight:bold; cursor:pointer; }
+    button:hover { background:#45a29e; color:#fff; }
+    #add-article-form { background:#1a1a1a; border:2px solid #45a29e; border-radius:10px; padding:15px; margin-bottom:20px; }
+    #add-article-form input, #add-article-form textarea { width:100%; margin-bottom:10px; padding:8px; border-radius:5px; border:1px solid #45a29e; background:#0d0d0d; color:#fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Wizard101 News</h1>
+    <p>A Community Project</p>
+  </header>
+
+  <main>
+    <!-- Add Article Form -->
+    <div id="add-article-form">
+      <h2>Add New Article</h2>
+      <input type="text" id="titleInput" placeholder="Title">
+      <textarea id="contentInput" placeholder="Content" rows="4"></textarea>
+      <input type="file" id="imageInput" accept="image/*">
+      <button onclick="addArticle()">Add Article</button>
+    </div>
+
+    <!-- Articles container -->
+    <div id="articles-container"></div>
+  </main>
+
+  <footer>© 2025 Wizard101 Community Project</footer>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
+    import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB0T9OWfbo0QG1RZ6H4TytJViYozjDEcfs",
+      authDomain: "wizard101-site.firebaseapp.com",
+      projectId: "wizard101-site",
+      storageBucket: "wizard101-site.firebasestorage.app",
+      messagingSenderId: "1050944441899",
+      appId: "1:1050944441899:web:b0be7f6bbcbb98816d646e",
+      measurementId: "G-93812GPN7G"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+    const articlesContainer = document.getElementById('articles-container');
+
+    // Display articles live
+    onSnapshot(collection(db, "articles"), snapshot => {
+      articlesContainer.innerHTML = "";
+      snapshot.forEach(docSnap => {
+        const data = docSnap.data();
+        const id = docSnap.id;
+
+        const articleDiv = document.createElement('article');
+        articleDiv.innerHTML = `
+          ${data.imageUrl ? `<img src="${data.imageUrl}" width="120" style="float:right;margin-left:10px;border-radius:8px;">` : ''}
+          <h2>${data.title}</h2>
+          <p>${data.content}</p>
+          <div class="comments-section">
+            <h3>Comments</h3>
+            <div id="comments-list-${id}"></div>
+            <input type="text" id="comment-input-${id}" placeholder="Write a comment...">
+            <button onclick="addComment('${id}')">Post</button>
+          </div>
+        `;
+        articlesContainer.prepend(articleDiv);
+
+        // show comments
+        const commentList = document.getElementById(`comments-list-${id}`);
+        if (data.comments) {
+          data.comments.forEach(c => {
+            const p = document.createElement('p');
+            p.textContent = c;
+            commentList.appendChild(p);
+          });
+        }
+      });
+    });
+
+    // Add article
+    async function addArticle() {
+      const title = document.getElementById('titleInput').value.trim();
+      const content = document.getElementById('contentInput').value.trim();
+      const file = document.getElementById('imageInput').files[0];
+      if (!title || !content) return alert("Fill title and content!");
+
+      let imageUrl = null;
+      if (file) {
+        const storageRef = ref(storage, `article-images/${file.name}-${Date.now()}`);
+        await uploadBytes(storageRef, file);
+        imageUrl = await getDownloadURL(storageRef);
+      }
+
+      await addDoc(collection(db, "articles"), { title, content, imageUrl, comments: [] });
+
+      document.getElementById('titleInput').value = '';
+      document.getElementById('contentInput').value = '';
+      document.getElementById('imageInput').value = '';
+    }
+
+    // Add comment
+    async function addComment(articleId) {
+      const input = document.getElementById(`comment-input-${articleId}`);
+      const text = input.value.trim();
+      if (!text) return;
+      const articleRef = doc(db, "articles", articleId);
+      await updateDoc(articleRef, { comments: arrayUnion(text) });
+      input.value = '';
+    }
+  </script>
+</body>
+</html>
